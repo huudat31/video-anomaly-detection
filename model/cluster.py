@@ -78,19 +78,18 @@ class EuclidDistance_Assign_Module(nn.Module):
 
         return self.euclid_dis(self.cluster_center, self.cluster_center)
 
-    def forward(self, x, alpha=None):
+    def forward(self, x, alpha=None, *, compute_center_distances=True, compute_labels=True):
         #   传入x尺寸为B*D*H*W*C
         x_temp = x.clone()
         x = self.norm(x_temp)
         B, D, H, W, C = x.shape
         x_re = rearrange(x, 'B D H W C -> B (D H W) C')
         soft_assign = self.euclid_dis(x_re, self.cluster_center.unsqueeze(0))  # 这里返回的是向量间的距离
-        feature_label = torch.argmin(soft_assign, dim=2, keepdim=True)
-        feature_label = rearrange(feature_label, 'B N L -> (B N L)')
+        feature_label = soft_assign.argmin(dim=2).flatten() if compute_labels else None
         # 若是输入b*w*h*c的矩阵，返回则是b*w*h*1
         x_distance = rearrange(soft_assign, 'B (D H W) CN -> B D H W CN', D=D, H=H, W=W)
         x_distance_assign = self.assign_func(x_distance, alpha)
-        cluster_dist = self.self_similarity()
+        cluster_dist = self.self_similarity() if compute_center_distances else None
         kk = self.cluster_center.clone()
         x_rec = x_distance_assign @ kk
         feature = rearrange(x_re, 'B DHW C -> (B DHW) C')
@@ -124,7 +123,7 @@ class Space_EuclidDistance_Assign_Module(nn.Module):
     def self_similarity(self):
         return self.euclid_dis(self.cluster_center, self.cluster_center)
 
-    def forward(self, x, alpha=None):
+    def forward(self, x, alpha=None, *, compute_center_distances=True):
         #   传入x尺寸为B*D*H*W*C
         x_temp = x.clone()
         x = self.norm(x_temp)
@@ -145,7 +144,7 @@ class Space_EuclidDistance_Assign_Module(nn.Module):
         #
         # x_rec = torch.stack(x_rec)
         # x_rec = rearrange(x_rec, 'C B D (H W) -> B D H W C', H=H, W=W)
-        cluster_dist = self.self_similarity()
+        cluster_dist = self.self_similarity() if compute_center_distances else None
         return x_distance, x_distance_assign, cluster_dist, x_rec
 
 # if __name__ == "__main__":

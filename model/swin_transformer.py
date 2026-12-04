@@ -505,7 +505,8 @@ class SwinTransformer3D(nn.Module):
                  norm_layer=nn.LayerNorm,
                  patch_norm=False,
                  frozen_stages=-1,
-                 use_checkpoint=False):
+                 use_checkpoint=False,
+                 branches="both"):
         super().__init__()
 
         self.pretrained = pretrained
@@ -516,6 +517,7 @@ class SwinTransformer3D(nn.Module):
         self.frozen_stages = frozen_stages
         self.window_size = window_size
         self.patch_size = patch_size
+        self.branches = branches
 
         # split image into non-overlapping patches
         self.patch_embed = PatchEmbed3D(
@@ -737,11 +739,7 @@ class SwinTransformer3D(nn.Module):
         x_drec = []
         # conv_x = x.contiguous()
         for layer, conv, down in zip(self.layers, self.conv_layers, self.downsample):
-            attn_x = layer(x)
-            conv_x = conv(x)
-            conv_x = attn_x * conv_x
-            x = attn_x + conv_x + x
-            x = down(x)
+            x = down(fuse_ist(x, layer, conv, self.branches))
             x_temp = rearrange(x, 'n c d h w -> n d h w c')
 
 

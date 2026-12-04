@@ -490,9 +490,11 @@ class SwinDecoder(nn.Module):
                  drop_path_rate=0,
                  norm_layer=nn.LayerNorm,
                  ispredict=True,
-                 use_checkpoint=False):
+                 use_checkpoint=False,
+                 branches="both"):
         super().__init__()
         self.in_chans = in_chans
+        self.branches = branches
         self.upsampling = nn.ModuleList()
         self.ST_layers = nn.ModuleList()
         self.I3D_layers = nn.ModuleList()
@@ -613,10 +615,7 @@ class SwinDecoder(nn.Module):
             # x = torch.cat((x, x), dim=4)
             # x = x + x_drec_temp
             x = rearrange(x, 'B D H W C -> B C D H W')
-            x_conv = conv(x)
-            x_attn = attn(x)
-            x_conv = x_conv * x_attn
-            x = x_attn + x_conv + x
+            x = fuse_ist(x, attn, conv, self.branches)
             x = rearrange(x, 'B C D H W -> B D H W C')
             # x = x + x_drec_temp
             x = up(x)

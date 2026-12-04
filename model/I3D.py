@@ -134,3 +134,11 @@ class InceptionModule(nn.Module):
 
         return torch.cat([b0, b1, b2, b3], dim=1)
 
+
+def fuse_ist(x, attention, convolution, branches):
+    if branches == "swin":
+        return attention(x) + x
+    if branches == "i3d":
+        return convolution(x) + x
+    attn = attention(x)
+    return attn + attn * convolution(x) + x
